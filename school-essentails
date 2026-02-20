@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>EduSupply Hub - School Essentials</title>
+    <style>
+        body { margin:0; font-family:'Segoe UI', sans-serif; background:linear-gradient(to right,#eef2f3,#dbe9f4);}
+        header { background:#0b3d91; color:white; padding:15px 30px; display:flex; justify-content:space-between; align-items:center;}
+        nav a { margin-left:15px; cursor:pointer; color:white; font-weight:500;}
+        nav a:hover { text-decoration:underline;}
+        #content { padding:40px; min-height:70vh;}
+        .card { background:white; padding:20px; margin:15px 0; border-radius:12px; box-shadow:0 4px 12px rgba(0,0,0,0.1);}
+        button { background:#0b3d91; color:white; padding:8px 15px; border:none; border-radius:5px; cursor:pointer;}
+        button:hover { background:#062c6b;}
+        input, select, textarea { padding:8px; width:100%; margin-bottom:10px; border-radius:5px; border:1px solid #ccc;}
+        footer { background:#0b3d91; color:white; text-align:center; padding:10px;}
+    </style>
+</head>
+<body>
+
+<header>
+    <h2>🎓 EduSupply Hub</h2>
+    <nav>
+        <a id="navHome" onclick="navigate('home')" style="display:none;">Home</a>
+        <a id="navProducts" onclick="navigate('products')" style="display:none;">Products</a>
+        <a id="navCart" onclick="navigate('cart')" style="display:none;">Cart</a>
+        <a id="navOrders" onclick="navigate('orders')" style="display:none;">Orders</a>
+        <a id="loginLink" onclick="navigate('login')">Login</a>
+        <a id="registerLink" onclick="navigate('register')">Register</a>
+        <a id="logoutLink" onclick="logout()" style="display:none;">Logout</a>
+    </nav>
+</header>
+
+<section id="content"></section>
+
+<footer>© 2026 EduSupply Hub | School Essentials</footer>
+
+<script>
+/* ===== DATA ===== */
+let products = [
+    {id:1,name:"Grade 11 Complete Kit",category:"Grade-Level Kit",price:1500,description:"Complete supplies package for Grade 11"},
+    {id:2,name:"School Uniform Set",category:"Uniforms",price:800,description:"Complete uniform set"},
+    {id:3,name:"Notebook Bundle",category:"Supplies",price:250,description:"5 notebooks bundle"},
+    {id:4,name:"Science Textbook",category:"Books",price:600,description:"Senior High Science Book"}
+];
+
+if(!localStorage.getItem("users")) localStorage.setItem("users", JSON.stringify([]));
+if(!localStorage.getItem("cart")) localStorage.setItem("cart", JSON.stringify([]));
+if(!localStorage.getItem("orders")) localStorage.setItem("orders", JSON.stringify([]));
+if(!localStorage.getItem("feedbacks")) localStorage.setItem("feedbacks", JSON.stringify([]));
+
+let currentUser = null;
+
+/* ===== NAVIGATION ===== */
+function updateNav(){
+    if(currentUser){
+        document.getElementById("loginLink").style.display="none";
+        document.getElementById("registerLink").style.display="none";
+        document.getElementById("logoutLink").style.display="inline";
+        document.getElementById("navHome").style.display="inline";
+        document.getElementById("navProducts").style.display="inline";
+        document.getElementById("navCart").style.display="inline";
+        document.getElementById("navOrders").style.display="inline";
+    } else {
+        document.getElementById("loginLink").style.display="inline";
+        document.getElementById("registerLink").style.display="inline";
+        document.getElementById("logoutLink").style.display="none";
+        document.getElementById("navHome").style.display="none";
+        document.getElementById("navProducts").style.display="none";
+        document.getElementById("navCart").style.display="none";
+        document.getElementById("navOrders").style.display="none";
+    }
+}
+
+function navigate(page){
+    updateNav();
+    let content = document.getElementById("content");
+
+    if(page==="home"){
+        content.innerHTML = `<h1>Welcome to EduSupply Hub</h1>
+        <p>Your one-stop shop for school essentials.</p>
+        <h3>Featured Products</h3>
+        ${products.slice(0,2).map(p=>`<div class="card"><b>${p.name}</b><br>₱${p.price}<br>${p.description}</div>`).join("")}`;
+    }
+
+    if(page==="products"){
+        content.innerHTML = "<h2>Product Listing</h2>"+products.map(p=>`
+        <div class="card">
+            <h3>${p.name}</h3>
+            Category: ${p.category}<br>
+            ₱${p.price}<br>
+            ${p.description}<br>
+            Quantity: <input type="number" id="qty${p.id}" value="1" min="1" style="width:60px"><br><br>
+            <button onclick="addToCart(${p.id})">Add to Cart</button>
+        </div>`).join("")+`<button onclick="navigate('home')">Back to Home</button>`;
+    }
+
+    if(page==="cart"){
+        let cart = JSON.parse(localStorage.getItem("cart"));
+        if(cart.length===0){ content.innerHTML="<h2>Cart is empty</h2>"; return; }
+        let html = "<h2>Shopping Cart</h2>"; 
+        let total=0;
+        cart.forEach(item=>{
+            let product = products.find(p=>p.id===item.id);
+            html+=`<div class="card">${product.name} - ₱${product.price} x ${item.qty} = ₱${product.price*item.qty}</div>`;
+            total+=product.price*item.qty;
+        });
+        html+=`<h3>Total: ₱${total}</h3>
+        <h4>Delivery Info</h4>
+        <input id="address" placeholder="Block/Lot/Street/City">
+        <input id="contact" placeholder="Contact Number">
+        <select id="payment"><option>GCash</option><option>PayPal</option><option>Cash on Delivery</option></select>
+        <br><br>
+        <button onclick="checkout()">Checkout</button>
+        <br><br>
+        <button onclick="navigate('products')">Back to Products</button>`;
+        content.innerHTML=html;
+    }
+
+    if(page==="orders"){
+        let orders = JSON.parse(localStorage.getItem("orders"));
+        let html = "<h2>Order History</h2>";
+        orders.filter(o=>o.user===currentUser.email).forEach((o,index)=>{
+            html+=`<div class="card">
+                <b>Products:</b><br>${o.cart.map(i=>{ let p=products.find(pr=>pr.id===i.id); return `${p.name} x ${i.qty}`}).join("<br>")}<br>
+                <b>Total:</b> ₱${o.total}<br>
+                <b>Payment:</b> ${o.payment}<br>
+                <b>Address:</b> ${o.address}<br>
+                <b>Contact:</b> ${o.contact}<br>
+                <b>Status:</b> ${o.status}`;
+            if(o.status==="Delivered" && !o.feedbackGiven){
+                html+=`<br><button onclick="giveFeedback(${index})">Give Feedback</button>`;
+            }
+            html+="</div>";
+        });
+        html+=`<br><button onclick="navigate('home')">Back to Home</button>`;
+        content.innerHTML=html;
+    }
+
+    if(page==="register"){
+        content.innerHTML=`<h2>Register</h2>
+        <input id="regEmail" placeholder="Email">
+        <input id="regPass" type="password" placeholder="Password">
+        <button onclick="register()">Register</button>`;
+    }
+
+    if(page==="login"){
+        content.innerHTML=`<h2>Login</h2>
+        <input id="logEmail" placeholder="Email">
+        <input id="logPass" type="password" placeholder="Password">
+        <button onclick="login()">Login</button>`;
+    }
+}
+
+/* ===== FUNCTIONS ===== */
+function register(){
+    let email = regEmail.value.trim();
+    let pass = regPass.value;
+    let users = JSON.parse(localStorage.getItem("users"));
+    if(users.find(u=>u.email===email)){ alert("Email already exists!"); return;}
+    users.push({email,password:pass});
+    localStorage.setItem("users",JSON.stringify(users));
+    alert("Registered Successfully!"); navigate("login");
+}
+
+function login(){
+    let email=logEmail.value.trim();
+    let pass=logPass.value;
+    let users = JSON.parse(localStorage.getItem("users"));
+    let user=users.find(u=>u.email===email && u.password===pass);
+    if(user){currentUser=user; alert("Login Successful!"); navigate("home");}
+    else alert("Invalid Login");
+}
+
+function logout(){
+    currentUser=null;
+    alert("Logged out!");
+    navigate("login");
+}
+
+function addToCart(id){
+    let qty = parseInt(document.getElementById("qty"+id).value);
+    if(qty<=0){ alert("Quantity must be at least 1"); return;}
+    let cart = JSON.parse(localStorage.getItem("cart"));
+    let item = cart.find(i=>i.id===id);
+    if(item) item.qty+=qty;
+    else cart.push({id,qty});
+    localStorage.setItem("cart",JSON.stringify(cart));
+    alert("Added to cart!");
+}
+
+function checkout(){
+    let cart = JSON.parse(localStorage.getItem("cart"));
+    if(cart.length===0){ alert("Cart is empty!"); return; }
+    let address=document.getElementById("address").value.trim();
+    let contact=document.getElementById("contact").value.trim();
+    if(!address || !contact){ alert("Please fill delivery info"); return; }
+    let payment=document.getElementById("payment").value;
+    let total=cart.reduce((sum,item)=>sum+products.find(p=>p.id===item.id).price*item.qty,0);
+    let orders = JSON.parse(localStorage.getItem("orders"));
+    orders.push({user:currentUser.email,total,cart,address,contact,payment,status:"Processing",feedbackGiven:false});
+    localStorage.setItem("orders",JSON.stringify(orders));
+    localStorage.setItem("cart",JSON.stringify([]));
+    alert("Order placed! Delivery in 10 seconds.");
+
+    // Auto-deliver each order individually
+    let orderIndex = orders.length-1;
+    setTimeout(()=>{
+        let updatedOrders = JSON.parse(localStorage.getItem("orders"));
+        updatedOrders[orderIndex].status="Delivered";
+        localStorage.setItem("orders",JSON.stringify(updatedOrders));
+        alert("Order delivered! Please provide feedback.");
+        navigate("orders");
+    },10000);
+
+    navigate("orders");
+}
+
+function giveFeedback(index){
+    let feedbacks = JSON.parse(localStorage.getItem("feedbacks"));
+    let feedback = prompt("Please enter feedback for your order:");
+    if(feedback){
+        feedbacks.push({user:currentUser.email,order:index,feedback});
+        let orders=JSON.parse(localStorage.getItem("orders"));
+        orders[index].feedbackGiven=true;
+        localStorage.setItem("orders",JSON.stringify(orders));
+        localStorage.setItem("feedbacks",JSON.stringify(feedbacks));
+        alert("Thanks for your feedback!");
+        navigate("orders");
+    }
+}
+
+/* ===== INITIAL LOAD ===== */
+navigate("login");
+</script>
+
+</body>
+</html>
